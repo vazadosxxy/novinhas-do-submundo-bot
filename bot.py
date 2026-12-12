@@ -9,7 +9,7 @@ from telegram.ext import (
 
 TOKEN = os.environ["BOT_TOKEN"]
 PORT = int(os.environ.get("PORT", "10000"))
-WEBHOOK_URL = os.environ["WEBHOOK_URL"].rstrip("/")
+WEBHOOK_URL = os.environ["RENDER_EXTERNAL_URL"].rstrip("/")
 
 
 async def inicio(update: Update, context):
