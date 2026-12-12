@@ -1,64 +1,74 @@
 
 import os
-import asyncio
-from telegram import (
-    Update,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup
-)
-from telegram.ext import (
-    Application,
-    CommandHandler,
-    CallbackQueryHandler,
-    ContextTypes
-)
+from flask import Flask, request
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler
 
-NOME = "🌸 NOV1NHAS DO SUBMUNDO"
+TOKEN = os.environ["BOT_TOKEN"]
+PORT = int(os.environ.get("PORT", 10000))
+
+app_web = Flask(__name__)
+bot_app = Application.builder().token(TOKEN).build()
 
 MENSAGENS = [
-    "🔥 Plano VITALÍCIO + 10 BONUS 🎁",
-    "💀 25 VIPS BANIDOS EXCLUSIVO 💀",
-    "😈 Confira os planos disponíveis!"
+    "🌸 Conheça nossos planos exclusivos!",
+    "🔥 Confira as opções disponíveis!",
+    "💚 Seu acesso começa após a confirmação do pagamento!"
 ]
 
-async def inicio(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def inicio(update: Update, context):
     teclado = [
         [InlineKeyboardButton("💙 GRUPO VIP", callback_data="vip")],
         [InlineKeyboardButton("💚 CONTEÚDO EXCLUSIVO", callback_data="conteudo")]
     ]
 
     await update.message.reply_text(
-        f"🌸 Bem-vindo ao {NOME}!\n\n"
-        "Escolha uma opção abaixo:",
+        "🌸 NOV1NHAS DO SUBMUNDO\n\nEscolha sua opção:",
         reply_markup=InlineKeyboardMarkup(teclado)
     )
 
-async def botoes(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def botoes(update: Update, context):
     query = update.callback_query
     await query.answer()
 
-    if query.data in ["vip", "conteudo"]:
-        await query.edit_message_text(
-            "🌸 Você escolheu uma opção exclusiva!\n\n"
-            "Os planos estarão disponíveis em breve."
-        )
+    await query.edit_message_text(
+        "🌸 Você selecionou uma opção!\n\n"
+        "Os planos e pagamentos estarão disponíveis em breve."
+    )
 
-async def main():
-    token = os.getenv("BOT_TOKEN")
+bot_app.add_handler(CommandHandler("start", inicio))
+bot_app.add_handler(CallbackQueryHandler(botoes))
 
-    if not token:
-        raise ValueError("Configure a variável BOT_TOKEN")
+@app_web.get("/")
+def inicio_web():
+    return "NOV1NHAS DO SUBMUNDO - Bot online!"
 
-    app = Application.builder().token(token).build()
+@app_web.post("/webhook")
+def webhook():
+    dados = request.get_json(force=True)
+    update = Update.de_json(dados, bot_app.bot)
 
-    app.add_handler(CommandHandler("start", inicio))
-    app.add_handler(CallbackQueryHandler(botoes))
+    import asyncio
+    asyncio.run(bot_app.process_update(update))
 
-    print("Bot NOV1NHAS DO SUBMUNDO iniciado!")
-    await app.initialize()
-    await app.start()
-    await app.updater.start_polling()
-    await asyncio.Event().wait()
+    return "OK", 200
+
+@app_web.get("/health")
+def health():
+    return "OK", 200
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    import asyncio
+    from threading import Thread
+
+    async def iniciar():
+        await bot_app.initialize()
+        await bot_app.start()
+
+        await bot_app.bot.set_webhook(
+            os.environ["WEBHOOK_URL"] + "/webhook"
+        )
+
+    asyncio.run(iniciar())
+
+    app_web.run(host="0.0.0.0", port=PORT)
